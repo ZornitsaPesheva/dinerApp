@@ -311,6 +311,7 @@ function normalizeDish(dish) {
     id: dish.id,
     name: dish.name,
     notes: dish.notes || '',
+    easy: Boolean(dish.easy),
     cookCount: dish.cookCount || history.length,
     lastCookedAt,
     cookHistory: history
@@ -494,6 +495,7 @@ async function handleApi(request, response) {
     const payload = await readRequestBody(request);
     const name = typeof payload.name === 'string' ? payload.name.trim() : '';
     const notes = typeof payload.notes === 'string' ? payload.notes.trim() : '';
+    const easy = payload.easy === true;
 
     if (!name) {
       sendJson(response, 400, { error: 'Dish name is required' });
@@ -512,6 +514,7 @@ async function handleApi(request, response) {
       id: randomUUID(),
       name,
       notes,
+      easy,
       cookCount: 0,
       cookHistory: []
     });
@@ -526,6 +529,7 @@ async function handleApi(request, response) {
     const payload = await readRequestBody(request);
     const name = typeof payload.name === 'string' ? payload.name.trim() : '';
     const notes = typeof payload.notes === 'string' ? payload.notes.trim() : '';
+    const easy = payload.easy === true;
 
     if (!name) {
       sendJson(response, 400, { error: 'Dish name is required' });
@@ -549,6 +553,7 @@ async function handleApi(request, response) {
 
     dish.name = name;
     dish.notes = notes;
+    dish.easy = easy;
 
     await writeDishes(user.sub, dishes);
     sendJson(response, 200, buildApiResponse(dishes));
@@ -607,12 +612,14 @@ async function handleApi(request, response) {
         const existingHistory = Array.isArray(existing.cookHistory) ? existing.cookHistory : [];
         existing.cookHistory = [...existingHistory, ...demoHistory].sort();
         existing.cookCount = existing.cookHistory.length;
+        existing.easy = existing.easy === true || demoDish.easy === true;
       } else {
         const sortedHistory = demoHistory.sort();
         dishes.push({
           id: randomUUID(),
           name,
           notes: typeof demoDish.notes === 'string' ? demoDish.notes.trim() : '',
+          easy: demoDish.easy === true,
           cookCount: sortedHistory.length,
           cookHistory: sortedHistory
         });

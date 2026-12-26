@@ -1,6 +1,8 @@
 const form = document.querySelector('#dish-form');
 const nameInput = document.querySelector('#dish-name');
 const notesInput = document.querySelector('#dish-notes');
+const easyInput = document.querySelector('#dish-easy');
+const easyOnlyInput = document.querySelector('#easy-only');
 const messageElement = document.querySelector('#form-message');
 const editCancelButton = document.querySelector('#edit-cancel-button');
 const dishesContainer = document.querySelector('#dishes');
@@ -60,6 +62,8 @@ const texts = {
     editRecipeTitle: 'Edit Recipe',
     nameLabel: 'Name',
     descriptionLabel: 'Description',
+    easyLabel: 'Easy',
+    easyOnlyLabel: 'Easy only',
     save: 'Save',
     edit: 'Edit',
     update: 'Update',
@@ -114,6 +118,8 @@ const texts = {
     editRecipeTitle: 'Редактирай рецепта',
     nameLabel: 'Име',
     descriptionLabel: 'Описание',
+    easyLabel: 'Лесна',
+    easyOnlyLabel: 'Само лесни',
     save: 'Запази',
     edit: 'Редактирай',
     update: 'Обнови',
@@ -191,6 +197,8 @@ function applyLanguage() {
   const fieldLabels = document.querySelectorAll('#dish-form .field span');
   fieldLabels[0].textContent = translate('nameLabel');
   fieldLabels[1].textContent = translate('descriptionLabel');
+  document.querySelector('.check-field span').textContent = translate('easyLabel');
+  document.querySelector('.suggestion-easy-filter span').textContent = translate('easyOnlyLabel');
   document.querySelector('.add-card .primary-btn').textContent = translate('save');
   editCancelButton.textContent = translate('cancelEdit');
   document.querySelector('.suggestions-card h2').textContent = translate('suggestionsTitle');
@@ -234,6 +242,7 @@ function localBuildApiResponse(dishes) {
     id: d.id,
     name: d.name,
     notes: d.notes || '',
+    easy: Boolean(d.easy),
     cookCount: d.cookCount || 0,
     lastCookedAt: d.lastCookedAt || null,
     cookHistory: Array.isArray(d.cookHistory) ? d.cookHistory : []
@@ -272,7 +281,8 @@ const state = {
   pendingDeleteDish: null,
   pendingDeleteTrigger: null,
   dishes: [],
-  skippedSuggestionIds: new Set()
+  skippedSuggestionIds: new Set(),
+  easyOnly: false
 };
 
 let googleButtonInitialized = false;
@@ -364,6 +374,7 @@ function enterEditMode(dish) {
   form.dataset.mode = 'edit';
   nameInput.value = dish.name;
   notesInput.value = dish.notes || '';
+  easyInput.checked = Boolean(dish.easy);
   setMessage('');
   nameInput.focus();
   nameInput.select();
@@ -390,14 +401,17 @@ function clearDishUi() {
 }
 
 function buildSuggestionsFromDishes(dishes, skippedIds = new Set()) {
-  const normalized = dishes.map(d => ({
-    id: d.id,
-    name: d.name,
-    notes: d.notes || '',
-    cookCount: d.cookCount || 0,
-    lastCookedAt: d.lastCookedAt || null,
-    cookHistory: Array.isArray(d.cookHistory) ? d.cookHistory : []
-  }));
+  const normalized = dishes
+    .filter(d => !state.easyOnly || Boolean(d.easy))
+    .map(d => ({
+      id: d.id,
+      name: d.name,
+      notes: d.notes || '',
+      easy: Boolean(d.easy),
+      cookCount: d.cookCount || 0,
+      lastCookedAt: d.lastCookedAt || null,
+      cookHistory: Array.isArray(d.cookHistory) ? d.cookHistory : []
+    }));
 
   const byOldest = [...normalized].sort((a, b) => {
     const aNever = a.cookCount === 0 ? 0 : 1;
@@ -691,6 +705,12 @@ function renderDishes(dishes) {
       fragment.querySelector('.dish-notes').textContent = dish.notes || translate('noNotes');
       fragment.querySelector('.count-pill').textContent = translate('cookedTimes', { count: dish.cookCount });
       fragment.querySelector('.last-pill').textContent = translate('lastCooked', { date: formatDate(dish.lastCookedAt) });
+      if (dish.easy) {
+        const easyPill = document.createElement('span');
+        easyPill.className = 'meta-pill easy-pill';
+        easyPill.textContent = translate('easyLabel');
+        fragment.querySelector('.dish-meta-row').prepend(easyPill);
+      }
       fragment.querySelector('.edit-button').textContent = translate('edit');
       fragment.querySelector('.cook-button').textContent = translate('cookedIt');
       fragment.querySelector('.delete-button').textContent = translate('delete');
@@ -769,7 +789,8 @@ form.addEventListener('submit', async event => {
 
   const payload = {
     name: nameInput.value,
-    notes: notesInput.value
+    notes: notesInput.value,
+    easy: easyInput.checked
   };
   const name = payload.name.trim();
   const notes = payload.notes.trim();
@@ -792,6 +813,7 @@ form.addEventListener('submit', async event => {
 
       dish.name = name;
       dish.notes = notes;
+      dish.easy = payload.easy;
       saveDemoDishes(dishes);
       state.focusDishId = dish.id;
       const updatedResult = localBuildApiResponse(dishes);
@@ -806,6 +828,7 @@ form.addEventListener('submit', async event => {
       id: crypto.randomUUID(),
       name,
       notes,
+      easy: payload.easy,
       cookCount: 0,
       cookHistory: [],
       lastCookedAt: null
@@ -827,7 +850,7 @@ form.addEventListener('submit', async event => {
 
     const data = await requestJson(isEditing ? `/api/dishes/${state.editingDishId}` : '/api/dishes', {
       method: isEditing ? 'PUT' : 'POST',
-      body: JSON.stringify({ name, notes })
+      body: JSON.stringify({ name, notes, easy: payload.easy })
     });
     form.reset();
     clearEditMode();
@@ -844,6 +867,12 @@ form.addEventListener('submit', async event => {
 
     setMessage(error.message, 'error');
   }
+});
+
+easyOnlyInput.addEventListener('change', () => {
+  state.easyOnly = easyOnlyInput.checked;
+  state.skippedSuggestionIds.clear();
+  renderSuggestions();
 });
 
 refreshButton.addEventListener('click', async () => {

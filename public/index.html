@@ -75,6 +75,10 @@
                 <span>Description</span>
                 <textarea id="dish-notes" name="notes" rows="3" maxlength="200"></textarea>
               </label>
+              <label class="check-field">
+                <input id="dish-easy" name="easy" type="checkbox" />
+                <span>Easy</span>
+              </label>
               <div class="form-actions">
                 <button type="submit" class="primary-btn">Save</button>
                 <button id="edit-cancel-button" class="ghost-btn" type="button" hidden>Cancel edit</button>
@@ -84,9 +88,15 @@
           </article>
 
           <article class="card suggestions-card">
-            <div class="card-header">
+            <div class="card-header suggestions-header">
               <h2>Cooking Suggestions</h2>
-              <button id="refresh-button" class="ghost-btn" type="button">Refresh</button>
+              <div class="suggestion-controls">
+                <label class="check-field suggestion-easy-filter">
+                  <input id="easy-only" type="checkbox" />
+                  <span>Easy only</span>
+                </label>
+                <button id="refresh-button" class="ghost-btn" type="button">Refresh</button>
+              </div>
             </div>
             <div id="suggestions" class="suggestions-list"></div>
           </article>
